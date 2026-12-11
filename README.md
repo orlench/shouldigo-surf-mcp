@@ -1,70 +1,92 @@
-# shouldigo-surf-mcp
+# Should I Go? surf data
 
-MCP server for [Should I Go?](https://shouldigo.surf) — real-time surf conditions for 5,000+ beaches worldwide.
+Look up a beach, display its surf verdict and best local window, or find a better nearby break. Websites and native apps can read the HTTPS JSON API. AI clients can connect to the hosted Model Context Protocol (MCP) server. Both use the forecast engine behind [Should I Go?](https://shouldigo.surf).
 
-Use this with Claude Desktop, Claude Code, or any MCP-compatible client to check surf conditions, find nearby spots, and get a score + verdict on whether it's worth paddling out.
+## Connect an AI client
 
-## Setup
-
-### Claude Desktop
-
-Add to your Claude Desktop config (`~/Library/Application Support/Claude/claude_desktop_config.json` on macOS):
+Add `https://api.shouldigo.surf/mcp` as a remote **Streamable HTTP** server. No API key is required. For a client that accepts only stdio, use Node 20.19+ and the npm bridge.
 
 ```json
 {
   "mcpServers": {
     "shouldigo-surf": {
       "command": "npx",
-      "args": ["-y", "shouldigo-surf-mcp"]
+      "args": ["-y", "shouldigo-surf-mcp@2"]
     }
   }
 }
 ```
 
-### Claude Code
+Example prompt: “I’m at Kuta Beach in Bali. When is the best window to paddle out, and is there a meaningfully better beach nearby?” Clients can discover the input and output schemas with `tools/list`. Read `structuredContent` on success and check `isError` before using a tool result. Text-only clients receive the same data as JSON text. The existing `surf_check` and `surf_trip` prompts are available.
 
-```bash
-claude mcp add shouldigo-surf -- npx -y shouldigo-surf-mcp
+## Build a surf school widget
+
+The public HTTPS base is `https://api.shouldigo.surf/api/v1`. It supports anonymous, credential-free browser reads and server-side requests. Coordinates should come from a known venue or the surfer’s permissioned location. Distances are straight-line kilometres.
+
+```sh
+curl -fsS 'https://api.shouldigo.surf/api/v1/spots?q=Kuta%20Beach&region=Bali&country=Indonesia'
+curl -fsS 'https://api.shouldigo.surf/api/v1/spots/kuta_beach_s8_7150_e115_1650/forecast?include=wind,waves,timeline'
 ```
 
-## Tools
+For a minimal website widget, add a link with `id="surf-forecast"` to your page and run the following JavaScript in a module script. It finds the closest beach to the school, then displays the verdict and window in that beach’s time zone. The link opens the full forecast.
 
-### check_conditions
+```js
+const api = 'https://api.shouldigo.surf/api/v1';
+const link = document.querySelector('#surf-forecast');
+try {
+  const response = await fetch(api + '/nearest?lat=-8.715&lon=115.165&radiusKm=10&include=');
+  if (!response.ok) throw new Error(String(response.status));
+  const forecast = await response.json();
+  link.href = forecast.spot.url;
+  const window = forecast.bestWindow;
+  const local = new Intl.DateTimeFormat('en', {
+    timeZone: forecast.timeZone, weekday: 'short', hour: 'numeric', minute: '2-digit'
+  });
+  const windowText = window && Date.parse(window.endsAt) > Date.now()
+    ? ' Best window: ' + local.formatRange(new Date(window.startsAt), new Date(window.endsAt)) + '.' : '';
+  link.textContent = forecast.status === 'unavailable'
+    ? forecast.spot.name + ' — forecast unavailable.'
+    : forecast.spot.name + ' — ' + forecast.verdict + windowText;
+  link.title = 'Should I Go? forecast updated ' + new Date(forecast.generatedAt).toLocaleString();
+} catch {
+  link.href = 'https://shouldigo.surf';
+  link.textContent = 'See the latest forecast on Should I Go?';
+}
+```
 
-Get real-time surf conditions for a specific beach.
+To offer an alternative after rendering the forecast, call `/spots/{spotId}/alternative`. Display the returned recommendation only when `alternative` is non-null and its `validUntil` Unix timestamp in milliseconds is still in the future. An empty recommendation is a normal result.
 
-**Input:** `{ "spotId": "pipeline" }`
+## Data reference
 
-**Returns:** Score (0-100), verdict (yes/no/maybe), wave height, wind, water temp, trend, and board recommendation.
+| MCP tool | GET path relative to the API base | Coverage and result |
+|---|---|---|
+| `list_spots` | `/spots` | Public catalog. Search with `q`, `country`, `region`, or a `lat`/`lon` pair. Coordinates sort by distance. Default radius 150 km, maximum 500. Use `limit` (1–100), `offset`, and the returned `nextOffset` until null. `total` is the size of the filtered result. |
+| `find_nearest_spot` | `/nearest` | Requires both coordinates. Returns the nearest beach, distance, and forecast in one call. |
+| `check_conditions` | `/spots/{spotId}/forecast` | Core verdict, score, confidence, explanation, local best window, timestamp and link. Optional sections below. |
+| `get_nearby_alternative` | `/spots/{spotId}/alternative` | One eligible nearby break and the reason to consider it. Returns `null` when the product’s recommendation thresholds or data requirements are unmet. |
+| `get_daily_rankings` | `/rankings/{market}` | Today’s curated spots in a supported market. The schema enumerates market slugs. A null score means insufficient data. Rankings can be cached for one hour. |
+| `get_surf_events` | `/events` | Contest venues and scheduled windows. Supply `spotId` for official status at a covered venue. An empty statuses object means no active status was available. |
 
-### find_nearest_spot
+Forecast `include` accepts a comma-separated string in HTTPS or an array in MCP. Omitting it adds `conditions` and `gear`. Request `include=` or `[]` for core fields only. Choose `waves`, `wind`, `weather` or `tide` individually, or request `conditions` for all four. Other sections are `timeline` (forecast blocks over the next 24 hours), `gear` (board and wetsuit), `breakdown` (score factors), `guide` (spot details where available), and `sources` (provider and retrieval time).
 
-Find the nearest surf spot to given coordinates.
+Wave and tide heights are metres, wave periods are seconds, wind is km/h, and temperatures are °C. Scores and confidence use 0–100. Machine-readable window timestamps are UTC, labels use the spot's IANA time zone. Fields can be null when coverage is missing. `generatedAt` is forecast assembly time. The normal forecast cache lasts ten minutes. Use `ageSeconds` and `status` for freshness. Provider retrieval times and sensor observation times are different. The [live OpenAPI reference](https://api.shouldigo.surf/api/v1/openapi.json) and MCP tool schemas are generated from the same definitions.
 
-**Input:** `{ "lat": 21.66, "lon": -158.05 }` (optional — auto-detects if omitted)
+## Limits, errors and attribution
 
-### list_spots
+The default ceiling is 200 requests per 15 minutes per IP. Read the returned rate-limit headers and honor `Retry-After` on HTTP 429. Cache by spot and requested sections, render the core forecast first, and request extras as needed. A shared partner backend consumes a shared IP allowance. Contact [support](mailto:support@shouldigo.surf) for larger integrations.
 
-List all available surf spots, optionally filtered by country.
+| HTTP result | How to handle it |
+|---|---|
+| 200 with empty list, null alternative, or unavailable forecast | Show the corresponding empty state. |
+| 400 | Correct invalid arguments, such as a missing coordinate or an unknown section. |
+| 404 | Choose a public spot, covered venue, or a location in range. |
+| 429 | Wait for the retry interval. |
+| 503 | Retry later with backoff. |
 
-**Input:** `{ "country": "Australia" }` (optional)
+Link back to the returned spot URL and credit Should I Go? when displaying a forecast. Preserve applicable source credits. Contact support about bulk redistribution or commercial data licensing. The MIT license covers the npm bridge source code.
 
-## Example
+## Measurement and migration
 
-Ask Claude:
+The service measures data calls separately from protocol setup. Usage records include tool, interface, requested sections and filter types, resolved public beach or market, successful search match counts, outcome, and server duration. They omit prompts, raw search strings, precise user coordinates, user identifiers, and returned forecast payloads. The operator retains the usage records for one year. HTTPS infrastructure has its own request logs.
 
-> "What are the surf conditions at Pipeline right now?"
-
-> "Find me the nearest surf spot to Sydney and check if it's worth going"
-
-> "List all surf spots in Portugal"
-
-## API
-
-This MCP server calls the public [Should I Go? API](https://api.shouldigo.surf). No API key needed.
-
-Rate limited to 60 requests per 15 minutes. For higher limits, email support@shouldigo.surf.
-
-## License
-
-MIT
+Version 2 keeps the three original tool names and both prompts. Forecasts now include structured fields. Spot listings are paginated. Nearest-beach queries require the surfer’s coordinates. Older package versions continue to use the legacy endpoints. New integrations should use the hosted URL or version 2.

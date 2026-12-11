@@ -1,20 +1,26 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.orlench/shouldigo-surf",
-  "description": "MCP server for Should I Go? — real-time surf conditions for 73+ beaches worldwide",
+  "description": "Surf forecasts, beach discovery, better nearby breaks, daily rankings and surf events.",
   "repository": {
     "url": "https://github.com/orlench/shouldigo-surf-mcp",
     "source": "github"
   },
-  "version": "1.0.2",
+  "version": "2.0.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "shouldigo-surf-mcp",
-      "version": "1.0.2",
+      "version": "2.0.0",
       "transport": {
         "type": "stdio"
       }
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://api.shouldigo.surf/mcp"
     }
   ]
 }

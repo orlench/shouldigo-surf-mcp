@@ -1,0 +1,43 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+
+test('stdio forwards discovery and each data call once, returning structured results and errors', async () => {
+  const messages = [];
+  const endpoint = createServer(async (req, res) => {
+    if (req.method !== 'POST') { res.writeHead(405).end(); return; }
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const message = JSON.parse(Buffer.concat(chunks));
+    messages.push({ method: message.method, channel: req.headers['x-shouldigo-transport'] });
+    const respond = result => res.writeHead(200, { 'Content-Type': 'application/json' })
+      .end(JSON.stringify({ jsonrpc: '2.0', id: message.id, result }));
+    if (message.method === 'initialize') return respond({ protocolVersion: message.params.protocolVersion,
+      capabilities: { tools: {} }, serverInfo: { name: 'fixture', version: '1' } });
+    if (message.method === 'tools/list') return respond({ tools: [{ name: 'check_conditions', inputSchema: { type: 'object' } }] });
+    if (message.method === 'tools/call' && message.params.arguments.spotId === 'missing')
+      return respond({ content: [{ type: 'text', text: 'Unknown spot' }], isError: true });
+    if (message.method === 'tools/call') return respond({ content: [], structuredContent: { score: 75 } });
+    res.writeHead(202).end();
+  });
+  endpoint.listen(0, '127.0.0.1');
+  await once(endpoint, 'listening');
+  const client = new Client({ name: 'test', version: '1' });
+  try {
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('index.js', import.meta.url))],
+      env: { SHOULDIGO_MCP_URL: 'http://127.0.0.1:' + endpoint.address().port + '/mcp' } }));
+    assert.equal((await client.listTools()).tools[0].name, 'check_conditions');
+    const call = spotId => client.callTool({ name: 'check_conditions', arguments: { spotId } });
+    assert.equal((await call('uluwatu')).structuredContent.score, 75);
+    assert.equal((await call('missing')).isError, true);
+    assert.equal(messages.filter(m => m.method === 'tools/call').length, 2);
+    assert.ok(messages.every(m => m.channel === 'stdio'));
+  } finally {
+    await client.close();
+    await new Promise(resolve => endpoint.close(resolve));
+  }
+});
