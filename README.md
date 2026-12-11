@@ -2,6 +2,8 @@
 
 Look up a beach, display its surf verdict and best local window, or find a better nearby break. Websites and native apps can read the HTTPS JSON API. AI clients can connect to the hosted Model Context Protocol (MCP) server. Both use the forecast engine behind [Should I Go?](https://shouldigo.surf).
 
+For a shareable setup guide, send [Should I Go? developer docs](https://shouldigo.surf/docs). It includes the server URL, client configuration, and a first forecast to try.
+
 ## Connect an AI client
 
 Add `https://api.shouldigo.surf/mcp` as a remote **Streamable HTTP** server. No API key is required. For a client that accepts only stdio, use Node 20.19+ and the npm bridge.
