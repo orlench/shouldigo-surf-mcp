@@ -7,7 +7,10 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 const endpoint = new URL(process.env.SHOULDIGO_MCP_URL || 'https://api.shouldigo.surf/mcp');
 const local = new StdioServerTransport();
 const remote = new StreamableHTTPClientTransport(endpoint, {
-  requestInit: { headers: { 'X-Shouldigo-Transport': 'stdio' } },
+  requestInit: { headers: {
+    'X-Shouldigo-Transport': 'stdio',
+    ...(process.env.SHOULDIGO_MCP_VERIFY === '1' ? { 'X-Shouldigo-Check': 'verification' } : {}),
+  } },
   fetch: (url, init) => fetch(url, { ...init, signal: AbortSignal.any([init.signal, AbortSignal.timeout(60_000)].filter(Boolean)) }),
 });
 remote.onmessage = async message => {
