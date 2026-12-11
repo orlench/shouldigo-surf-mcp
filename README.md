@@ -89,6 +89,10 @@ Link back to the returned spot URL and credit Should I Go? when displaying a for
 
 ## Measurement and migration
 
+Anonymous access is available for every tool. For named integration reporting, request an optional key from [support](mailto:support@shouldigo.surf). Configure the private `X-Shouldigo-Partner-Key` header on your remote MCP client or backend JSON requests. For the npm bridge (2.1.0+), set `SHOULDIGO_PARTNER_KEY` in the MCP process environment. Keep the key in your backend or private client configuration. An unrecognized key returns HTTP 400. Omit it for anonymous access.
+
+The weekly report counts first and repeat forecast deliveries by integration. Known directory checks and internal verification are reported separately. During initialization the service recognizes common client software families. Unknown software is grouped together.
+
 The service measures data calls separately from protocol setup. Usage records include tool, interface, requested sections and filter types, resolved public beach or market, successful search match counts, outcome, and server duration. They omit prompts, raw search strings, precise user coordinates, user identifiers, and returned forecast payloads. The operator retains the usage records for one year. HTTPS infrastructure has its own request logs.
 
 Version 2 keeps the three original tool names and both prompts. Forecasts now include structured fields. Spot listings are paginated. Nearest-beach queries require the surfer’s coordinates. Older package versions continue to use the legacy endpoints. New integrations should use the hosted URL or version 2.

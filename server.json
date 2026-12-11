@@ -6,21 +6,37 @@
     "url": "https://github.com/orlench/shouldigo-surf-mcp",
     "source": "github"
   },
-  "version": "2.0.0",
+  "version": "2.1.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "shouldigo-surf-mcp",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "transport": {
         "type": "stdio"
-      }
+      },
+      "environmentVariables": [
+        {
+          "name": "SHOULDIGO_PARTNER_KEY",
+          "description": "Optional private partner attribution key. Anonymous access works without it.",
+          "isSecret": true,
+          "isRequired": false
+        }
+      ]
     }
   ],
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://api.shouldigo.surf/mcp"
+      "url": "https://api.shouldigo.surf/mcp",
+      "headers": [
+        {
+          "name": "X-Shouldigo-Partner-Key",
+          "description": "Optional private integration key for partner usage reporting.",
+          "isSecret": true,
+          "isRequired": false
+        }
+      ]
     }
   ]
 }
