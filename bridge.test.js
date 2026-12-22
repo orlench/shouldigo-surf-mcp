@@ -20,7 +20,9 @@ test('stdio forwards discovery and each data call once, returning structured res
       .end(JSON.stringify({ jsonrpc: '2.0', id: message.id, result }));
     if (message.method === 'initialize') return respond({ protocolVersion: message.params.protocolVersion,
       capabilities: { tools: {} }, serverInfo: { name: 'fixture', version: '1' } });
-    if (message.method === 'tools/list') return respond({ tools: [{ name: 'check_conditions', inputSchema: { type: 'object' } }] });
+    if (message.method === 'tools/list') return respond({ tools: ['check_conditions', 'get_beach_camera'].map(name => ({ name, inputSchema: { type: 'object' } })) });
+    if (message.method === 'tools/call' && message.params.name === 'get_beach_camera')
+      return respond({ content: [], structuredContent: { state: 'dark', viewerUrl: null } });
     if (message.method === 'tools/call' && message.params.arguments.spotId === 'missing')
       return respond({ content: [{ type: 'text', text: 'Unknown spot' }], isError: true });
     if (message.method === 'tools/call') return respond({ content: [], structuredContent: { score: 75 } });
@@ -36,7 +38,9 @@ test('stdio forwards discovery and each data call once, returning structured res
     const call = spotId => client.callTool({ name: 'check_conditions', arguments: { spotId } });
     assert.equal((await call('uluwatu')).structuredContent.score, 75);
     assert.equal((await call('missing')).isError, true);
-    assert.equal(messages.filter(m => m.method === 'tools/call').length, 2);
+    const photo = await client.callTool({ name: 'get_beach_camera', arguments: { spotId: 'test' } });
+    assert.deepEqual(photo.structuredContent, { state: 'dark', viewerUrl: null });
+    assert.equal(messages.filter(m => m.method === 'tools/call').length, 3);
     assert.ok(messages.every(m => m.channel === 'stdio' && m.identified));
   } finally {
     await client.close();

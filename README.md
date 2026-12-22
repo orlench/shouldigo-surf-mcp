@@ -62,11 +62,12 @@ To offer an alternative after rendering the forecast, call `/spots/{spotId}/alte
 
 | MCP tool | GET path relative to the API base | Coverage and result |
 |---|---|---|
-| `list_spots` | `/spots` | Public catalog. Search with `q`, `country`, `region`, or a `lat`/`lon` pair. Coordinates sort by distance. Default radius 150 km, maximum 500. Use `limit` (1–100), `offset`, and the returned `nextOffset` until null. `total` is the size of the filtered result. |
+| `list_spots` | `/spots` | Public catalog. Filter with `hasCamera: true` to find covered spots, including after dark. Search with `q`, `country`, `region`, or a `lat`/`lon` pair. Coordinates sort by distance. Default radius 150 km, maximum 500. Use `limit` (1–100), `offset`, and the returned `nextOffset` until null. `total` is the size of the filtered result. |
 | `find_nearest_spot` | `/nearest` | Requires both coordinates. Returns the nearest beach, distance, and forecast in one call. |
 | `check_conditions` | `/spots/{spotId}/forecast` | Core verdict, score, confidence, explanation, local best window, timestamp and link. Optional sections below. |
 | `get_nearby_alternative` | `/spots/{spotId}/alternative` | One eligible nearby break and the reason to consider it. Returns `null` when the product’s recommendation thresholds or data requirements are unmet. |
 | `get_daily_rankings` | `/rankings/{market}` | Today’s curated spots in a supported market. The schema enumerates market slugs. A null score means insufficient data. Rankings can be cached for one hour. |
+| `get_beach_camera` | `/spots/{spotId}/camera` | Check photo coverage. Offer the hosted `viewerUrl` only on request when `state` is `daylight`. The link is null for `dark`, `unavailable` and `unsupported`. The viewer checks for a fresh still when opened and shows its source and local time. |
 | `get_surf_events` | `/events` | Contest venues and scheduled windows. Supply `spotId` for official status at a covered venue. An empty statuses object means no active status was available. |
 
 Forecast `include` accepts a comma-separated string in HTTPS or an array in MCP. Omitting it adds `conditions` and `gear`. Request `include=` or `[]` for core fields only. Choose `waves`, `wind`, `weather` or `tide` individually, or request `conditions` for all four. Other sections are `timeline` (forecast blocks over the next 24 hours), `gear` (board and wetsuit), `breakdown` (score factors), `guide` (spot details where available), and `sources` (provider and retrieval time).
@@ -96,3 +97,14 @@ The weekly report counts first and repeat forecast deliveries by integration. Kn
 The service measures data calls separately from protocol setup. Usage records include tool, interface, requested sections and filter types, resolved public beach or market, successful search match counts, outcome, and server duration. They omit prompts, raw search strings, precise user coordinates, user identifiers, and returned forecast payloads. The operator retains the usage records for one year. HTTPS infrastructure has its own request logs.
 
 Version 2 keeps the three original tool names and both prompts. Forecasts now include structured fields. Spot listings are paginated. Nearest-beach queries require the surfer’s coordinates. Older package versions continue to use the legacy endpoints. New integrations should use the hosted URL or version 2.
+
+## Check a beach photo
+
+Try “Which nearby beaches have cameras? Share a link to check the closest one if it’s daylight.” Supply coordinates when asked. Use `list_spots` with `hasCamera` and then call `get_beach_camera` with the returned ID.
+
+```sh
+curl 'https://api.shouldigo.surf/api/v1/spots?hasCamera=true&limit=5'
+curl 'https://api.shouldigo.surf/api/v1/spots/cowells_n36_9592_w122_0249/camera'
+```
+
+Do not prefetch the viewer or assume it has a usable frame. The tool returns metadata and a link. Photo age is independent of the forecast. Check `maxAgeSeconds` (120 or 2700, null without coverage) and the timestamp shown in the beach’s `timeZone`.
