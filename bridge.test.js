@@ -25,7 +25,10 @@ test('stdio forwards discovery and each data call once, returning structured res
       return respond({ content: [], structuredContent: { state: 'dark', viewerUrl: null } });
     if (message.method === 'tools/call' && message.params.arguments.spotId === 'missing')
       return respond({ content: [{ type: 'text', text: 'Unknown spot' }], isError: true });
-    if (message.method === 'tools/call') return respond({ content: [], structuredContent: { score: 75 } });
+    if (message.method === 'tools/call') return respond({ content: [], structuredContent: {
+      score: 20, verdict: 'Not now. Better surf tomorrow 7am–9am local time.',
+      gear: { board: null }, outlook: { hours: [{ heightM: 6, measure: 'surf', breakdown: { waveHeight: 0 } }] },
+    } });
     res.writeHead(202).end();
   });
   endpoint.listen(0, '127.0.0.1');
@@ -36,7 +39,11 @@ test('stdio forwards discovery and each data call once, returning structured res
       env: { SHOULDIGO_PARTNER_KEY: testKey, SHOULDIGO_MCP_URL: 'http://127.0.0.1:' + endpoint.address().port + '/mcp' } }));
     assert.equal((await client.listTools()).tools[0].name, 'check_conditions');
     const call = spotId => client.callTool({ name: 'check_conditions', arguments: { spotId } });
-    assert.equal((await call('uluwatu')).structuredContent.score, 75);
+    const result = (await call('uluwatu')).structuredContent;
+    assert.equal(result.score, 20);
+    assert.match(result.verdict, /tomorrow/);
+    assert.equal(result.gear.board, null);
+    assert.deepEqual(result.outlook.hours[0], { heightM: 6, measure: 'surf', breakdown: { waveHeight: 0 } });
     assert.equal((await call('missing')).isError, true);
     const photo = await client.callTool({ name: 'get_beach_camera', arguments: { spotId: 'test' } });
     assert.deepEqual(photo.structuredContent, { state: 'dark', viewerUrl: null });

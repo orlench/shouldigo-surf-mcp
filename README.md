@@ -74,6 +74,12 @@ Forecast `include` accepts a comma-separated string in HTTPS or an array in MCP.
 
 Wave and tide heights are metres, wave periods are seconds, wind is km/h, and temperatures are °C. Scores and confidence use 0–100. Machine-readable window timestamps are UTC, labels use the spot's IANA time zone. Fields can be null when coverage is missing. `generatedAt` is forecast assembly time. The normal forecast cache lasts ten minutes. Use `ageSeconds` and `status` for freshness. Provider retrieval times and sensor observation times are different. The [live OpenAPI reference](https://api.shouldigo.surf/api/v1/openapi.json) and MCP tool schemas are generated from the same definitions.
 
+### Interpreting forecasts
+
+Keep the exact ID returned by `list_spots`. When an older name matches several beaches, search with saved coordinates or ask the surfer to choose. A poor current verdict can have a better daylight `bestWindow` later. Current confidence counts contributing wave and wind sources. Future-only data cannot improve it. Omit a null `gear.board` when height or period is unavailable.
+
+With `include: ["timeline"]`, show the selected hour’s `heightM` and `measure` from `outlook.hours`. A low height score can mean waves are too large or too small. Distinguish breaking surf (`surf`), swell (`swell`) and combined seas (`combined`). Refresh by `outlook.validUntil` or the next UTC hour, whichever comes first. Hide expired actions and use the [partner guide](https://shouldigo.surf/docs) for missing readings and photo freshness.
+
 ## Limits, errors and attribution
 
 The default ceiling is 200 requests per 15 minutes per IP. Read the returned rate-limit headers and honor `Retry-After` on HTTP 429. Cache by spot and requested sections, render the core forecast first, and request extras as needed. A shared partner backend consumes a shared IP allowance. Contact [support](mailto:support@shouldigo.surf) for larger integrations.
