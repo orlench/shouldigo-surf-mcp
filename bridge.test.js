@@ -54,3 +54,43 @@ test('stdio forwards discovery and each data call once, returning structured res
     await new Promise(resolve => endpoint.close(resolve));
   }
 });
+
+test('the current stdio envelope reaches the hosted protocol without a legacy handshake', async () => {
+  const { Client: CurrentClient } = await import('@modelcontextprotocol/client');
+  const { StdioClientTransport: CurrentTransport } = await import('@modelcontextprotocol/client/stdio');
+  const { Server, createMcpHandler } = await import('@modelcontextprotocol/server');
+  const { toNodeHandler } = await import('@modelcontextprotocol/node');
+  const calls = [];
+  const handler = createMcpHandler(() => {
+    const server = new Server({ name: 'test', version: '2' }, { capabilities: { tools: {} } });
+    server.setRequestHandler('tools/list', () => ({
+      tools: [{ name: 'list_spots', inputSchema: { type: 'object' } }],
+    }));
+    server.setRequestHandler('tools/call', () => ({ content: [{type:'text', text:'ok'}] }));
+    return server;
+  }, { legacy: 'reject' });
+  const handle = toNodeHandler(handler);
+  const endpoint = createServer((req, res) => {
+    calls.push([req.headers['mcp-protocol-version'], req.headers['mcp-method'], req.headers['mcp-name']]);
+    return handle(req, res);
+  });
+  endpoint.listen(0, '127.0.0.1');
+  await once(endpoint,'listening');
+  const version = '2026-07-28';
+  const client = new CurrentClient({ name: 'test', version: '2' }, { versionNegotiation: { mode: { pin: version } } });
+  try {
+    await client.connect(new CurrentTransport({
+      command: process.execPath, args:[fileURLToPath(new URL('index.js', import.meta.url))],
+      env: { SHOULDIGO_MCP_URL:'http://127.0.0.1:' + endpoint.address().port + '/mcp' },
+    }));
+    assert.equal((await client.listTools()).tools[0].name, 'list_spots');
+    assert.equal((await client.callTool({ name: 'list_spots', arguments: {} })).content[0].text, 'ok');
+    assert.deepEqual(calls, [
+      [version,'server/discover',undefined], [version,'tools/list',undefined], [version,'tools/call','list_spots'],
+    ]);
+  } finally {
+    await client.close();
+    await handler.close();
+    await new Promise(resolve => endpoint.close(resolve));
+  }
+});

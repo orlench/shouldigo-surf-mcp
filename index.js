@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 
 // Bridge the client's original requests so the hosted and local interfaces share
 // schemas, capability negotiation, tool results, request IDs and usage accounting.
@@ -32,7 +32,7 @@ local.onmessage = async message => {
     }
   }
 };
-local.onerror = error => console.error('Invalid MCP input:', error.message);
+local.onerror = () => console.error('Invalid MCP input.');
 process.stdin.once('end', () => remote.close());
 await remote.start();
 await local.start();

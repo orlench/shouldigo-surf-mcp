@@ -6,18 +6,22 @@ For a shareable setup guide, send [Should I Go? developer docs](https://shouldig
 
 ## Connect an AI client
 
-Add `https://api.shouldigo.surf/mcp` as a remote **Streamable HTTP** server. No API key is required. For a client that accepts only stdio, use Node 20.19+ and the npm bridge.
+Add `https://api.shouldigo.surf/mcp` as a remote **Streamable HTTP** server. The hosted service accepts the 2026-07-28 protocol and older clients that start with `initialize`. No API key is required.
+
+For a client that accepts only stdio, use Node 20.19+ and the [2.2.0 bridge](https://github.com/orlench/shouldigo-surf-mcp/tree/v2.2.0). It forwards protocol, method and tool or prompt names on each request for clients using the 2026-07-28 protocol.
 
 ```json
 {
   "mcpServers": {
     "shouldigo-surf": {
       "command": "npx",
-      "args": ["-y", "shouldigo-surf-mcp@2"]
+      "args": ["-y", "--package=https://github.com/orlench/shouldigo-surf-mcp/archive/refs/tags/v2.2.0.tar.gz", "shouldigo-surf-mcp"]
     }
   }
 }
 ```
+
+The npm 2.1.0 bridge supports clients that use `initialize` or negotiate a fallback. Use the hosted URL or the 2.2.0 bridge if your client requires 2026-07-28.
 
 Example prompt: “I’m at Kuta Beach in Bali. When is the best window to paddle out, and is there a meaningfully better beach nearby?” Clients can discover the input and output schemas with `tools/list`. Read `structuredContent` on success and check `isError` before using a tool result. Text-only clients receive the same data as JSON text. The existing `surf_check` and `surf_trip` prompts are available.
 
