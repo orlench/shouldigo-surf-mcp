@@ -113,4 +113,4 @@ curl 'https://api.shouldigo.surf/api/v1/spots?hasCamera=true&limit=5'
 curl 'https://api.shouldigo.surf/api/v1/spots/cowells_n36_9592_w122_0249/camera'
 ```
 
-Do not prefetch the viewer or assume it has a usable frame. The tool returns metadata and a link. Photo age is independent of the forecast. Check `maxAgeSeconds` (120 or 2700, null without coverage) and the timestamp shown in the beach’s `timeZone`.
+Do not prefetch the viewer or assume it has a usable frame. The tool returns metadata and a link. Photo age is independent of the forecast. A listed camera can show a different section of the beach. Keep the displayed source credit and time in the beach’s `timeZone`. If `timestampBasis` is `updated`, the provider updated the image within 900 seconds and the exact capture time is unknown. Other sources have a `maxAgeSeconds` of 120 or 2700. It is null without coverage. When `fallbackTiming` is present, the viewer applies the alternate clock if it switches cameras. Hide the link if `viewerUrl` is null.
