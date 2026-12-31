@@ -70,7 +70,7 @@ To offer an alternative after rendering the forecast, call `/spots/{spotId}/alte
 | `find_nearest_spot` | `/nearest` | Requires both coordinates. Returns the nearest beach, distance, and forecast in one call. |
 | `check_conditions` | `/spots/{spotId}/forecast` | Core verdict, score, confidence, explanation, local best window, timestamp and link. Optional sections below. |
 | `get_nearby_alternative` | `/spots/{spotId}/alternative` | One eligible nearby break and the reason to consider it. Returns `null` when the product’s recommendation thresholds or data requirements are unmet. |
-| `get_daily_rankings` | `/rankings/{market}` | Today’s curated spots in a supported market. The schema enumerates market slugs. A null score means insufficient data. Rankings can be cached for one hour. |
+| `get_daily_rankings` | `/rankings/{market}` | Today’s curated spots in a supported market. The schema enumerates market slugs. Refresh by `validUntil`. Leave null scores unranked. If present, `alignment` describes the current wind or swell angle. Use `bestWindow` for timing. |
 | `get_beach_camera` | `/spots/{spotId}/camera` | Check photo coverage. Offer the hosted `viewerUrl` only on request when `state` is `daylight`. The link is null for `dark`, `unavailable` and `unsupported`. The viewer checks for a fresh still when opened and shows its source and local time. |
 | `get_surf_events` | `/events` | Contest venues and scheduled windows. Supply `spotId` for official status at a covered venue. An empty statuses object means no active status was available. |
 
