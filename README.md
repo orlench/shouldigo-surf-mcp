@@ -80,7 +80,7 @@ Wave and tide heights are metres, wave periods are seconds, wind is km/h, and te
 
 ### Interpreting forecasts
 
-Keep the exact ID returned by `list_spots`. When an older name matches several beaches, search with saved coordinates or ask the surfer to choose. A poor current verdict can have a better daylight `bestWindow` later. Current confidence counts contributing wave and wind sources. Future-only data cannot improve it. Omit a null `gear.board` when height or period is unavailable.
+Keep the exact ID returned by `list_spots`. A name search puts exact spellings first and accepts common punctuation and accent variants. With coordinates, the nearest matching pin comes first. Separate pins can share a name or a guide. Check the region and location before choosing. When an older name matches several beaches, search with saved coordinates or ask the surfer to choose. A poor current verdict can have a better daylight `bestWindow` later. Current confidence counts contributing wave and wind sources. Future-only data cannot improve it. Omit a null `gear.board` when height or period is unavailable.
 
 Use `daylight` for the current light and `outlook.hours[].daylight` for future hours. At high latitudes the sun can stay above or below the horizon all day. A null `outlook.sunset` alone cannot distinguish these cases.
 
