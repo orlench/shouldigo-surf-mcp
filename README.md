@@ -82,6 +82,8 @@ Wave and tide heights are metres, wave periods are seconds, wind is km/h, and te
 
 Keep the exact ID returned by `list_spots`. When an older name matches several beaches, search with saved coordinates or ask the surfer to choose. A poor current verdict can have a better daylight `bestWindow` later. Current confidence counts contributing wave and wind sources. Future-only data cannot improve it. Omit a null `gear.board` when height or period is unavailable.
 
+Use `daylight` for the current light and `outlook.hours[].daylight` for future hours. At high latitudes the sun can stay above or below the horizon all day. A null `outlook.sunset` alone cannot distinguish these cases.
+
 With `include: ["timeline"]`, show the selected hour’s `heightM` and `measure` from `outlook.hours`. A low height score can mean waves are too large or too small. Distinguish breaking surf (`surf`), swell (`swell`) and combined seas (`combined`). Refresh by `outlook.validUntil` or the next UTC hour, whichever comes first. Hide expired actions and use the [partner guide](https://shouldigo.surf/docs) for missing readings and photo freshness.
 
 ## Limits, errors and attribution
