@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
+import { runInNewContext } from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -92,5 +94,50 @@ test('the current stdio envelope reaches the hosted protocol without a legacy ha
     await client.close();
     await handler.close();
     await new Promise(resolve => endpoint.close(resolve));
+  }
+});
+
+test('the copyable widget drops expired scores and ended windows without a new request', async () => {
+  const readme = await readFile(new URL('./README.md', import.meta.url), 'utf8');
+  const snippet = readme.split('For a minimal website widget')[1].split('```js\n')[1].split('```')[0];
+  const at = Date.parse('2026-07-01T02:00:00Z');
+  const base = {
+    spot: { url: 'https://shouldigo.surf/spot/pipeline', name: 'Pipeline' },
+    status: 'available', verdict: 'GO NOW', timeZone: 'Pacific/Honolulu',
+    generatedAt: new Date(at).toISOString(), validUntil: new Date(at + 40000).toISOString(),
+    bestWindow: { startsAt: new Date(at - 60000).toISOString(), endsAt: new Date(at + 10000).toISOString() },
+  };
+  async function widget(replace) {
+    const link = {}, timers = [];
+    let now = at, requests = 0;
+    await runInNewContext('(async () => {\n' + snippet + '\n})()', {
+      document: { querySelector: () => link },
+      Date: class extends Date { static now() { return now; } },
+      fetch: async () => { requests++; return { ok: true, json: async () => ({ ...base, ...replace }) }; },
+      setTimeout: (fn, ms) => timers.push({ fn, ms }),
+    });
+    return { link, timers, next() {
+      const { fn, ms } = timers.shift();
+      assert.ok(ms > 0 && ms <= 40000);
+      now += ms;
+      fn();
+      assert.equal(requests, 1);
+    } };
+  }
+
+  const current = await widget({});
+  assert.match(current.link.textContent, /GO NOW.*Best window/);
+  current.next();
+  assert.match(current.link.textContent, /GO NOW/);
+  assert.doesNotMatch(current.link.textContent, /Best window/);
+  current.next();
+  assert.doesNotMatch(current.link.textContent, /GO NOW/);
+  assert.equal(current.link.href, base.spot.url);
+  assert.equal(current.timers.length, 0);
+  for (const alternate of [{ status: 'unavailable' }, { status: 'stale' },
+    { validUntil: 'invalid' }, { validUntil: base.generatedAt }]) {
+    const stale = await widget(alternate);
+    assert.doesNotMatch(stale.link.textContent, /GO NOW|Best window/);
+    assert.equal(stale.timers.length, 0);
   }
 });

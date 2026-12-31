@@ -34,7 +34,7 @@ curl -fsS 'https://api.shouldigo.surf/api/v1/spots?q=Kuta%20Beach&region=Bali&co
 curl -fsS 'https://api.shouldigo.surf/api/v1/spots/kuta_beach_s8_7150_e115_1650/forecast?include=wind,waves,timeline'
 ```
 
-For a minimal website widget, add a link with `id="surf-forecast"` to your page and run the following JavaScript in a module script. It finds the closest beach to the school, then displays the verdict and window in that beach’s time zone. The link opens the full forecast.
+For a minimal website widget, add a link with `id="surf-forecast"` to your page and run the following JavaScript in a module script. It finds the closest beach to the school, then displays the verdict and window in that beach’s time zone. The link opens the full forecast. The example removes the window when it ends and clears the verdict at the forecast deadline, with no extra network request.
 
 ```js
 const api = 'https://api.shouldigo.surf/api/v1';
@@ -44,16 +44,27 @@ try {
   if (!response.ok) throw new Error(String(response.status));
   const forecast = await response.json();
   link.href = forecast.spot.url;
-  const window = forecast.bestWindow;
+  const best = forecast.bestWindow;
+  const expires = Date.parse(forecast.validUntil);
   const local = new Intl.DateTimeFormat('en', {
     timeZone: forecast.timeZone, weekday: 'short', hour: 'numeric', minute: '2-digit'
   });
-  const windowText = window && Date.parse(window.endsAt) > Date.now()
-    ? ' Best window: ' + local.formatRange(new Date(window.startsAt), new Date(window.endsAt)) + '.' : '';
-  link.textContent = forecast.status === 'unavailable'
-    ? forecast.spot.name + ' — forecast unavailable.'
-    : forecast.spot.name + ' — ' + forecast.verdict + windowText;
-  link.title = 'Should I Go? forecast updated ' + new Date(forecast.generatedAt).toLocaleString();
+  function showForecast() {
+    const now = Date.now();
+    if (forecast.status !== 'available' || !(expires > now)) {
+      link.textContent = forecast.spot.name + ' — check the latest forecast.';
+      link.title = '';
+      return;
+    }
+    const end = Date.parse(best?.endsAt);
+    const start = Date.parse(best?.startsAt);
+    const showWindow = end > now && start < end;
+    const windowText = showWindow ? ' Best window ' + local.formatRange(start, end) + '.' : '';
+    link.textContent = forecast.spot.name + ' — ' + forecast.verdict + windowText;
+    link.title = 'Should I Go? forecast updated ' + new Date(forecast.generatedAt).toLocaleString();
+    setTimeout(showForecast, (showWindow ? Math.min(end, expires) : expires) - now);
+  }
+  showForecast();
 } catch {
   link.href = 'https://shouldigo.surf';
   link.textContent = 'See the latest forecast on Should I Go?';
@@ -84,7 +95,7 @@ Keep the exact ID returned by `list_spots`. A name search puts exact spellings f
 
 Use `daylight` for the current light and `outlook.hours[].daylight` for future hours. At high latitudes the sun can stay above or below the horizon all day. A null `outlook.sunset` alone cannot distinguish these cases.
 
-With `include: ["timeline"]`, show the selected hour’s `heightM` and `measure` from `outlook.hours`. A low height score can mean waves are too large or too small. Distinguish breaking surf (`surf`), swell (`swell`) and combined seas (`combined`). Refresh by `outlook.validUntil` or the next UTC hour, whichever comes first. Hide expired actions and use the [partner guide](https://shouldigo.surf/docs) for missing readings and photo freshness.
+With `include: ["timeline"]`, show the selected hour’s `heightM` and `measure` from `outlook.hours`. A low height score can mean waves are too large or too small. Distinguish breaking surf (`surf`), swell (`swell`) and combined seas (`combined`). Refresh by `outlook.validUntil` or the next UTC hour, whichever comes first. If an update fails, show the previous reading’s age and keep it only until its original deadline. Hide expired readings, direction arrows and actions. Use the [partner guide](https://shouldigo.surf/docs) for missing readings and photo freshness.
 
 ## Limits, errors and attribution
 
