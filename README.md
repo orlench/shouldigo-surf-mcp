@@ -97,6 +97,12 @@ Use `daylight` for the current light and `outlook.hours[].daylight` for future h
 
 With `include: ["timeline"]`, show the selected hour’s `heightM` and `measure` from `outlook.hours`. A low height score can mean waves are too large or too small. Distinguish breaking surf (`surf`), swell (`swell`) and combined seas (`combined`). Refresh by `outlook.validUntil` or the next UTC hour, whichever comes first. If an update fails, show the previous reading’s age and keep it only until its original deadline. Hide expired readings, direction arrows and actions. Use the [partner guide](https://shouldigo.surf/docs) for missing readings and photo freshness.
 
+### Compare beaches at the same hour
+
+The [Garmin watch app](https://shouldigo.surf/garmin/) shows a Now verdict and an Hours chart. To build a similar comparison, resolve each beach with `list_spots`. Call `check_conditions` with `include: ["timeline"]` for each public ID. Match `outlook.hours[].time` by instant, even when local time zones differ or a clock hour repeats. Leave a gap when there is no match. Use each beach’s local clock, daylight, score, `heightM` and `measure` for that reading. Keep the current verdict separate. Discard expired guidance.
+
+Watch setup requires Should I Go? on Android and Garmin Connect. Up to five beaches can be synced from the phone. The public tools cannot read or change watch lists, perform sync or access diagnostics. See [watch guidance for partners](https://shouldigo.surf/docs#garmin).
+
 ## Limits, errors and attribution
 
 The default ceiling is 200 requests per 15 minutes per IP. Read the returned rate-limit headers and honor `Retry-After` on HTTP 429. Cache by spot and requested sections, render the core forecast first, and request extras as needed. A shared partner backend consumes a shared IP allowance. Contact [support](mailto:support@shouldigo.surf) for larger integrations.
